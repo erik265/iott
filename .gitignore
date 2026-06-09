@@ -1,0 +1,31 @@
+# Maven
+target/
+*.jar
+!iot-admin/target/*.jar
+
+# Node
+node_modules/
+dist/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.project
+.classpath
+.settings/
+
+# OS
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+
+# Logs
+logs/
+*.log
+
+# Env
+.env
+.env.local
