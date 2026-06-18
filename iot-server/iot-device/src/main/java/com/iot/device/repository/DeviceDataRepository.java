@@ -1,4 +1,4 @@
-﻿package com.iot.device.repository;
+package com.iot.device.repository;
 
 import com.iot.common.entity.DeviceData;
 import org.springframework.data.domain.Page;
@@ -10,7 +10,7 @@ import java.time.LocalDateTime;
 
 public interface DeviceDataRepository extends JpaRepository<DeviceData, Long> {
     @Query("SELECT d FROM DeviceData d WHERE " +
-           "(:#{#query.deviceSn} IS NULL OR d.deviceSn = :#{#query.deviceSn}) AND " +
+           "(:#{#query.deviceSn} IS NULL OR d.deviceSn LIKE CONCAT('%', :#{#query.deviceSn}, '%')) AND " +
            "(:#{#query.dataType} IS NULL OR d.dataType = :#{#query.dataType}) AND " +
            "(:#{#query.dataKey} IS NULL OR d.dataKey = :#{#query.dataKey}) AND " +
            "(CAST(:start AS timestamp) IS NULL OR d.collectTime >= :start) AND " +

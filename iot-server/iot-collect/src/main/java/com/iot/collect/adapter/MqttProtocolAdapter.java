@@ -21,7 +21,9 @@ import org.springframework.stereotype.Component;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -76,21 +78,50 @@ public class MqttProtocolAdapter implements ProtocolAdapter {
             public void handleMessage(Message<?> message) throws MessagingException {
                 try {
                     String topic = (String) message.getHeaders().get("mqtt_receivedTopic");
-                    String payload = (String) message.getPayload();
+                    String payload = ((String) message.getPayload()).trim();
 
-                    // Extract deviceSn from topic: iot/{deviceSn}/data
-                    String deviceSn = extractDeviceSn(topic);
-                    String deviceName = resolveDeviceName(deviceSn);
+                    if (payload.startsWith("[")) {
+                        // Old format: [{dataKey, value, ...}]
+                        String deviceSn = extractDeviceSn(topic);
+                        List<Map<String, Object>> items = objectMapper.readValue(payload, List.class);
+                        for (Map<String, Object> map : items) {
+                            DeviceData data = buildDeviceData(deviceSn, map);
+                            collectService.processData(deviceSn, data);
+                            logInfo(deviceSn, data);
+                        }
+                    } else if (payload.contains("\"devList\"")) {
+                        // New format: {devList: [{devSn, varList: {...}}]}
+                        Map<String, Object> root = objectMapper.readValue(payload, Map.class);
+                        List<Map<String, Object>> devList = (List<Map<String, Object>>) root.get("devList");
+                        if (devList != null) {
+                            for (Map<String, Object> dev : devList) {
+                                String devSn = (String) dev.get("devSn");
+                                Map<String, Object> varList = (Map<String, Object>) dev.get("varList");
+                                Number ts = (Number) dev.get("ts");
+                                LocalDateTime collectTime = ts != null
+                                        ? LocalDateTime.ofInstant(Instant.ofEpochSecond(ts.longValue()), ZoneId.of("Asia/Shanghai"))
+                                        : LocalDateTime.now();
 
-                    List<Map<String, Object>> items = objectMapper.readValue(payload, List.class);
-                    for (Map<String, Object> map : items) {
-                        DeviceData data = buildDeviceData(deviceSn, map);
-                        collectService.processData(deviceSn, data);
-                        log.info("MQTT data: device={} [{}], key={}, value={} {}",
-                                deviceName, deviceSn, data.getDataKey(),
-                                data.getNumericValue() != null ? data.getNumericValue() :
-                                data.getIntValue() != null ? data.getIntValue() : data.getEventValue(),
-                                data.getUnit());
+                                if (varList != null) {
+                                    for (Map.Entry<String, Object> entry : varList.entrySet()) {
+                                        DeviceData data = new DeviceData();
+                                        data.setDeviceSn(devSn);
+                                        data.setDataKey(entry.getKey());
+                                        data.setDataType("analog");
+                                        data.setUnit("");
+                                        Object val = entry.getValue();
+                                        if (val instanceof Number n) {
+                                            data.setNumericValue(n.doubleValue());
+                                        }
+                                        data.setCollectTime(collectTime);
+                                        collectService.processData(devSn, data);
+                                        logInfo(devSn, data);
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        log.warn("Unknown payload format, topic={}", topic);
                     }
                 } catch (Exception e) {
                     log.error("Failed to process MQTT message: {}", e.getMessage(), e);
@@ -98,6 +129,15 @@ public class MqttProtocolAdapter implements ProtocolAdapter {
             }
         });
         return channel;
+    }
+
+    private void logInfo(String deviceSn, DeviceData data) {
+        String deviceName = resolveDeviceName(deviceSn);
+        log.info("MQTT data: device={} [{}], key={}, value={} {}",
+                deviceName, deviceSn, data.getDataKey(),
+                data.getNumericValue() != null ? data.getNumericValue() :
+                data.getIntValue() != null ? data.getIntValue() : data.getEventValue(),
+                data.getUnit());
     }
 
     private String extractDeviceSn(String topic) {

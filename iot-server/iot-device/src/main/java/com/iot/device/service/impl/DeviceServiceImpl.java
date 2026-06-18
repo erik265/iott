@@ -1,4 +1,4 @@
-﻿package com.iot.device.service.impl;
+package com.iot.device.service.impl;
 
 import com.iot.common.entity.*;
 import com.iot.common.exception.BusinessException;
@@ -28,13 +28,13 @@ public class DeviceServiceImpl implements DeviceService {
         return deviceRepo.findWithFilter(query, pb);
     }
 
-    @Override public DeviceInfo getById(Long id) { return deviceRepo.findById(id).orElseThrow(() -> new BusinessException("设备不存在")); }
+    @Override public DeviceInfo getById(Long id) { return deviceRepo.findById(id).orElseThrow(() -> new BusinessException("\u8bbe\u5907\u4e0d\u5b58\u5728")); }
 
-    @Override public DeviceInfo getBySn(String sn) { return deviceRepo.findByDeviceSn(sn).orElseThrow(() -> new BusinessException("设备不存在")); }
+    @Override public DeviceInfo getBySn(String sn) { return deviceRepo.findByDeviceSn(sn).orElseThrow(() -> new BusinessException("\u8bbe\u5907\u4e0d\u5b58\u5728")); }
 
     @Override @Transactional
     public DeviceInfo create(DeviceInfo device) {
-        if (deviceRepo.existsByDeviceSn(device.getDeviceSn())) throw new BusinessException("设备SN已存在");
+        if (deviceRepo.existsByDeviceSn(device.getDeviceSn())) throw new BusinessException("\u8bbe\u5907SN\u5df2\u5b58\u5728");
         device.setStatus("offline");
         DeviceInfo saved = deviceRepo.save(device);
         configRepo.save(DeviceConfig.builder().deviceSn(device.getDeviceSn())
@@ -67,8 +67,8 @@ public class DeviceServiceImpl implements DeviceService {
 
     @Override @Transactional
     public void bindChild(String gatewaySn, String deviceSn) {
-        if (!deviceRepo.existsByDeviceSn(gatewaySn)) throw new BusinessException("网关不存在");
-        if (!deviceRepo.existsByDeviceSn(deviceSn)) throw new BusinessException("子设备不存在");
+        if (!deviceRepo.existsByDeviceSn(gatewaySn)) throw new BusinessException("\u7f51\u5173\u4e0d\u5b58\u5728");
+        if (!deviceRepo.existsByDeviceSn(deviceSn)) throw new BusinessException("\u5b50\u8bbe\u5907\u4e0d\u5b58\u5728");
         gwdRepo.save(GatewayDevice.builder().gatewaySn(gatewaySn).deviceSn(deviceSn).build());
     }
 
